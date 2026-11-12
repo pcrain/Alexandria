@@ -102,8 +102,17 @@ namespace Alexandria.DungeonAPI
                 room.usesCustomAmbientLight = true;
                 room.customAmbientLight = new Color(roomData.AmbientLight_R, roomData.AmbientLight_G, roomData.AmbientLight_B);
             }
-            if (roomData.specialRoomPool != null && StaticReferences.RoomTables.ContainsKey(roomData.specialRoomPool))
+            if (roomData.specialRoomPool != null)
             {
+                if (!StaticReferences.RoomTables.ContainsKey(roomData.specialRoomPool))
+                {
+                  UnityEngine.Debug.Log($"creating new room table {roomData.specialRoomPool} for room {roomData.name}");
+                  GenericRoomTable newRoomTable = ScriptableObject.CreateInstance<GenericRoomTable>();
+                  newRoomTable.includedRooms = new WeightedRoomCollection();
+                  newRoomTable.includedRooms.elements = new List<WeightedRoom>();
+                  newRoomTable.includedRoomTables = new List<GenericRoomTable>();
+                  StaticReferences.RoomTables[roomData.specialRoomPool] = newRoomTable;
+                }
                 StaticReferences.RoomTables[roomData.specialRoomPool].includedRooms.Add(wRoom);
                 if (room.category == RoomCategory.BOSS)
                 {
