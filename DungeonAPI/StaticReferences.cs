@@ -180,7 +180,7 @@ namespace Alexandria.DungeonAPI
                     var table = DungeonDatabase.GetOrLoadByName($"base_{entry.Key}").PatternSettings.flows[0].fallbackRoomTable;
                     if (entry.Key.Contains("resourcefulrat"))
                     {
-                        table = OfficialFlows.GetDungeonPrefab("base_resourcefulrat").PatternSettings.flows[0].AllNodes[18].overrideRoomTable; 
+                        table = OfficialFlows.GetDungeonPrefab("base_resourcefulrat").PatternSettings.flows[0].AllNodes[18].overrideRoomTable;
                     }
                     RoomTables.Add(entry.Key, table);
                 }
@@ -273,7 +273,7 @@ namespace Alexandria.DungeonAPI
 
             RoomIcons.WinchesterRoomIcon = RoomTables["winchester"].includedRooms.elements[0].room.associatedMinimapIcon;
 
-            
+
             Dungeon keep_ = DungeonDatabase.GetOrLoadByName("base_castle");
             Dungeon sewer_ = DungeonDatabase.GetOrLoadByName("base_sewer");
             Dungeon proper_ = DungeonDatabase.GetOrLoadByName("base_gungeon");
@@ -288,7 +288,7 @@ namespace Alexandria.DungeonAPI
             StaticInjections.Hollow_Injections = hollow_.PatternSettings.flows[0].sharedInjectionData[1];
             StaticInjections.Hell_Injections = hell_.PatternSettings.flows[0].sharedInjectionData[0];
 
-            
+
             RoomTables.Add("sewerentrace", ProcessRoomTableThing(StaticInjections.Keep_Injections_Sewer, StaticInjections.Keep_Injections_Sewer.InjectionData[0], 1).roomTable);
 
             RoomTables.Add("fireplace", keep_.PatternSettings.flows[0].sharedInjectionData[1].InjectionData[1].roomTable);
@@ -300,7 +300,7 @@ namespace Alexandria.DungeonAPI
             RoomTables.Add("abbeyextrasecret", ProcessRoomTableThing(StaticInjections.Abbey_Injections, StaticInjections.Abbey_Injections.InjectionData[0]).roomTable);
             RoomTables.Add("rng_entry", ProcessRoomTableThing(StaticInjections.Hollow_Injections, StaticInjections.Hollow_Injections.InjectionData[1]).roomTable);
             RoomTables.Add("bullet_hell_secret", ProcessRoomTableThing(StaticInjections.Hell_Injections, StaticInjections.Hell_Injections.InjectionData[0]).roomTable);
-            
+
             keep_ = null;
             sewer_ = null;
             proper_ = null;
@@ -317,7 +317,7 @@ namespace Alexandria.DungeonAPI
             RoomTables.Add("glitchedBoss", ConvertNodeToRoomTable(StaticInjections.Node).overrideRoomTable);
 
             StaticInjections.Shrine_injections = LoadHelper.LoadAssetFromAnywhere<SharedInjectionData>("_global injected shrine table");
-            
+
             RoomTables.Add("challenge_shrine_keep", StaticInjections.Shrine_injections.InjectionData[1].roomTable);
             RoomTables.Add("challenge_shrine_proper", StaticInjections.Shrine_injections.InjectionData[2].roomTable);
             RoomTables.Add("challenge_shrine_mines", StaticInjections.Shrine_injections.InjectionData[3].roomTable);
@@ -432,7 +432,7 @@ namespace Alexandria.DungeonAPI
                 {
                     new WeightedRoom()
                     {
-                       
+
                     }
                 },
             };
@@ -474,7 +474,7 @@ namespace Alexandria.DungeonAPI
                         weight = roomEntry.weight,
                         additionalPrerequisites = roomEntry.room.prerequisites != null&& DebugSpawns == false  ?  roomEntry.room.prerequisites.ToArray() : new DungeonPrerequisite[0],
                     }
-                },             
+                },
             };
 
             roomTableToAddTo.roomTable.includedRoomTables.Add(newTable);
@@ -492,7 +492,7 @@ namespace Alexandria.DungeonAPI
                     {
                         room = node.overrideExactRoom,
                         weight = overrideWeight,
-                        additionalPrerequisites = node.overrideExactRoom.prerequisites != null ? node.overrideExactRoom.prerequisites.ToArray() : new DungeonPrerequisite[0],  
+                        additionalPrerequisites = node.overrideExactRoom.prerequisites != null ? node.overrideExactRoom.prerequisites.ToArray() : new DungeonPrerequisite[0],
                     }
                 }
             };
@@ -532,13 +532,13 @@ namespace Alexandria.DungeonAPI
                 IsWarpWing = data.IsWarpWing,
                 OncePerRun = DebugSpawns == true ? false : data.OncePerRun,
                 placementRules = data.placementRules,
-                prerequisites = DebugSpawns == true ? new DungeonPrerequisite[0]: data.prerequisites.ToArray(),       
+                prerequisites = DebugSpawns == true ? new DungeonPrerequisite[0]: data.prerequisites.ToArray(),
                 RandomNodeChildMinDistanceFromEntrance = DebugSpawns == true ? 0 : data.RandomNodeChildMinDistanceFromEntrance,
                 RequiredValidPlaceable = data.RequiredValidPlaceable,
                 RequiresMasteryToken = DebugSpawns == true ? false : data.RequiresMasteryToken,
-                
+
                 roomTable = ScriptableObject.CreateInstance<GenericRoomTable>(),
-               
+
             };
             if (debug == true)
             {
@@ -552,7 +552,7 @@ namespace Alexandria.DungeonAPI
                     }
                     I++;
                 }
-                I = 0;      
+                I = 0;
             }
 
             modifierData.roomTable.includedRooms = new WeightedRoomCollection()
@@ -611,7 +611,7 @@ namespace Alexandria.DungeonAPI
 
             var forgeDungeon = DungeonDatabase.GetOrLoadByName("Base_Forge");
 
-              
+
             foreach (WeightedRoom wRoom in forgeDungeon.PatternSettings.flows[0].fallbackRoomTable.includedRooms.elements)
             {
 
@@ -682,7 +682,7 @@ namespace Alexandria.DungeonAPI
                 }
             }
             sewerDungeon = null;
-           
+
         }
         public static GameObject DefineMinecartFromValues(string cartType, float maxSpeed, float timeToMaxSpeed, string storedBody, bool NearestInCart, bool forceActive)
         {
@@ -901,7 +901,7 @@ namespace Alexandria.DungeonAPI
                 default:
                     return RoomTables["gungeon"];
             }
-        }      
+        }
         public static T GetAsset<T>(string assetName) where T : UnityEngine.Object
         {
             T item = null;
@@ -915,9 +915,9 @@ namespace Alexandria.DungeonAPI
         }
 
         #region Deprecated
-        [Obsolete("This dictionary is Deprecated. Use 'customObjects' instead.", false)]
+        // [Obsolete("This dictionary is Deprecated. Use 'customObjects' instead.", false)]
         public static Dictionary<string, GameObject> StoredRoomObjects = new Dictionary<string, GameObject>() { };
-        [Obsolete("This dictionary is Deprecated. Use 'customPlaceables' instead.", false)]
+        // [Obsolete("This dictionary is Deprecated. Use 'customPlaceables' instead.", false)]
         public static Dictionary<string, DungeonPlaceable> StoredDungeonPlaceables = new Dictionary<string, DungeonPlaceable>() { };
         #endregion
     }
