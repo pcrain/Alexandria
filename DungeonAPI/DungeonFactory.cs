@@ -5,7 +5,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+
 using static Alexandria.DungeonAPI.DungeonFactory;
+using static GlobalDungeonData; // ValidTilesets
 
 namespace Alexandria.DungeonAPI
 {
@@ -18,11 +20,43 @@ namespace Alexandria.DungeonAPI
         /// </summary>
         public static DungeonFactoryData RegisterCustomDungeon(DungeonFactoryData newDungeon)
         {
-            if (string.IsNullOrEmpty(newDungeon.dungeonPrefabTemplate))
-                newDungeon.dungeonPrefabTemplate = "Base_Gungeon";
             GameManager.Instance.customFloors.Add(newDungeon.levelDefinition); // TODO: unsure if this is necessary, figure out later
             CustomRegisteredDungeons.Add(newDungeon.dungeonKey, newDungeon);
             return newDungeon;
+        }
+
+        /// <summary>Returns the corresponding prefab name for a given vanilla Gungeon tileset.</summary>
+        public static string PrefabNameForTileset(ValidTilesets tileset)
+        {
+          return tileset switch {
+            ValidTilesets.CASTLEGEON    => "Base_Castle",
+            ValidTilesets.GUNGEON       => "Base_Gungeon",
+            ValidTilesets.MINEGEON      => "Base_Mines",
+            ValidTilesets.CATACOMBGEON  => "Base_Catacombs",
+            ValidTilesets.FORGEGEON     => "Base_Forge",
+            ValidTilesets.SEWERGEON     => "Base_Sewer",
+            ValidTilesets.CATHEDRALGEON => "Base_Cathedral",
+            ValidTilesets.RATGEON       => "Base_ResourcefulRat",
+            ValidTilesets.OFFICEGEON    => "Base_Nakatomi",
+            ValidTilesets.HELLGEON      => "Base_BulletHell",
+            _ => throw new ArgumentException($"PrefabNameForTileset() does not support {tileset}"),
+          };
+        }
+
+        /// <summary>Returns the corresponding Dungeon for a given vanilla Gungeon tileset.</summary>
+        public static Dungeon DungeonForTileset(ValidTilesets tileset)
+        {
+          return DungeonDatabase.GetOrLoadByName(PrefabNameForTileset(tileset));
+        }
+
+        /// <summary>Gets an indexed DungeonMaterial (room visual subtype) in a vanilla floor's list of roomMaterialDefinitions</summary>
+        public static DungeonMaterial MaterialForDungeon(ValidTilesets tileset, int index)
+        {
+          Dungeon dungeon = DungeonForTileset(tileset);
+          if (index >= 0 && index < dungeon.roomMaterialDefinitions.Length)
+            return dungeon.roomMaterialDefinitions[index];
+          ETGModConsole.Log($"room material definition {index} is invalid for tileset {tileset} (valid values are 0 to {dungeon.roomMaterialDefinitions.Length - 1})");
+          return null;
         }
 
         public struct WeightedDungeonMaterial
@@ -64,24 +98,28 @@ namespace Alexandria.DungeonAPI
             public Color? ambientLightColorTwo;
             public DustUpVFX customDustups;
 
-            //Tileset
-            public GlobalDungeonData.ValidTilesets? tilesetID;
-            public tk2dSpriteCollectionData tilesetSpriteCollection;
-
             //Dungeon Flows
             public List<DungeonFlow> flows;
 
             //Other
             public int masterRoundID = -1;
             public bool stripPlayerOnArrival;
-
             public GameLevelDefinition levelDefinition;
-            public string dungeonPrefabTemplate;
 
-            /// <summary>
-            /// A custom function for postprocessing the Dungeon returned by BuildLoadCustomDungeon().
-            /// </summary>
+            /// <summary>The vanilla Dungeon the custom Dungeon is based off of. Can be any of the 10 main, implemented Gungeon floor tilesets -- any unimplemeted or modded tileset will raise an exception.</summary>
+            public GlobalDungeonData.ValidTilesets baseDungeon;
+
+            /// <summary>The debug level passed to the FloorPlanner during startup.</summary>
+            public int floorPlannerDebugLevel;
+
+            /// <summary>A custom function for postprocessing the Dungeon returned by BuildLoadCustomDungeon().</summary>
             public Action<DungeonFactoryData, Dungeon> dungeonPostProcessor;
+
+            /// <summary>A custom function for setting up a custom tileset</summary>
+            public Action<FloorPlanner> floorPlanBuilder;
+
+            /// <summary>The cached FloorPlanner for the Dungeon.</summary>
+            internal FloorPlanner _cachedFloorPlan;
 
             /// <summary>
             /// Creates a new DungeonData object. The constructor processes required fields directly, but additional fields can added via
@@ -95,30 +133,27 @@ namespace Alexandria.DungeonAPI
             /// <param name="priceMultiplier">The floor's price multiplier for shop items.</param>
             /// <param name="enemyHealthMultiplier">The floor's health multiplier for enemies.</param>
             /// <param name="bossDpsCap">The floor's DPS cap for bosses.</param>
-            /// <param name="tilesetID"><inheritdoc cref="tilesetID" path="/summary"/></param>
-            /// <param name="tilesetSpriteCollection"><inheritdoc cref="tilesetSpriteCollection" path="/summary"/></param>
-            /// <param name="dungeonPrefabTemplate"><inheritdoc cref="dungeonPrefabTemplate" path="/summary"/></param>
+            /// <param name="baseDungeon"><inheritdoc cref="baseDungeon" path="/summary"/></param>
+            /// <param name="floorPlanBuilder"><inheritdoc cref="floorPlanBuilder" path="/summary"/></param>
             public DungeonFactoryData(
               string dungeonKey,
               string floorName,
               string floorNameShort,
               string levelSubtitle,
+              GlobalDungeonData.ValidTilesets baseDungeon,
               List<DungeonFlow> flows,
               float priceMultiplier,
               float enemyHealthMultiplier,
               float bossDpsCap,
-              GlobalDungeonData.ValidTilesets? tilesetID = null,
-              tk2dSpriteCollectionData tilesetSpriteCollection = null,
-              string dungeonPrefabTemplate = "Base_Gungeon")
+              Action<FloorPlanner> floorPlanBuilder = null)
             {
               this.dungeonKey              = dungeonKey;
               this.floorName               = floorName;
               this.floorNameShort          = floorNameShort;
               this.levelSubtitle           = levelSubtitle;
+              this.baseDungeon             = baseDungeon;
               this.flows                   = flows;
-              this.tilesetID               = tilesetID;
-              this.tilesetSpriteCollection = tilesetSpriteCollection;
-              this.dungeonPrefabTemplate   = dungeonPrefabTemplate;
+              this.floorPlanBuilder        = floorPlanBuilder;
 
               this.levelDefinition         = new GameLevelDefinition()
               {
@@ -136,7 +171,7 @@ namespace Alexandria.DungeonAPI
         }
         private static Dungeon BuildLoadCustomDungeon(DungeonFactoryData data, Dungeon templateDungeon)
         {
-            Dungeon MinesDungeonPrefab = GetOrLoadByName_Orig("Base_Mines");
+            Dungeon MinesDungeonPrefab = DungeonDatabase.GetOrLoadByName(PrefabNameForTileset(GlobalDungeonData.ValidTilesets.MINEGEON));
 
             templateDungeon.gameObject.name = data.dungeonKey;
             templateDungeon.contentSource = ContentSource.CONTENT_UPDATE_03;
@@ -193,30 +228,6 @@ namespace Alexandria.DungeonAPI
                 materialIntCollection.elements = materialWeights/*.Where(m => m.weight > 0)*/.ToArray();
                 deco.standardRoomVisualSubtypes = materialIntCollection;
             }
-
-            TileIndices templateIndices = templateDungeon.tileIndices;
-            templateDungeon.tileIndices = new TileIndices()
-            {
-                tilesetId = data.tilesetID ?? templateIndices.tilesetId,
-                dungeonCollection = data.tilesetSpriteCollection ?? templateIndices.dungeonCollection,
-                dungeonCollectionSupportsDiagonalWalls = false,
-                aoTileIndices = templateIndices.aoTileIndices,
-                patternIndexGrid = templateIndices.patternIndexGrid,
-                placeBorders = true,
-                placePits = false,
-
-                chestHighWallIndices = new List<TileIndexVariant>() {
-                    new TileIndexVariant() {
-                        index = 41,
-                        likelihood = 0.5f,
-                        overrideLayerIndex = 0,
-                        overrideIndex = 0
-                    }
-                },
-                decalIndexGrid = null,
-                edgeDecorationTiles = null,
-            };
-
 
             //Dustup VFX
             if (DefaultDungeonDustUps == null)
@@ -302,7 +313,7 @@ namespace Alexandria.DungeonAPI
 
             //Weird niche settings, copied from the Mines for convenience
             templateDungeon.damageTypeEffectMatrix = MinesDungeonPrefab.damageTypeEffectMatrix; //Defines special wall impact VFX for specific projectile damage types.
-            templateDungeon.pathGridDefinitions = new List<TileIndexGrid>() { MinesDungeonPrefab.pathGridDefinitions[0] };
+            templateDungeon.pathGridDefinitions = new List<TileIndexGrid>(); // Defines, among other things, tileset indices for pathing grids (e.g., minecart rails for minecarts in the Mines)
             templateDungeon.dungeonWingDefinitions = new DungeonWingDefinition[0];
             templateDungeon.baseChestContents = MinesDungeonPrefab.baseChestContents;
             templateDungeon.defaultPlayerPrefab = MinesDungeonPrefab.defaultPlayerPrefab;
@@ -314,11 +325,6 @@ namespace Alexandria.DungeonAPI
             return templateDungeon;
         }
         private static DustUpVFX DefaultDungeonDustUps;
-        private static Dungeon GetOrLoadByName_Orig(string name)
-        {
-            AssetBundle assetBundle = ResourceManager.LoadAssetBundle("dungeons/" + name.ToLower());
-            return assetBundle.LoadAsset<GameObject>(name).GetComponent<Dungeon>();
-        }
 
         /// <summary>Fixes a bug where returning to the breach deletes the floor, thanks Bunny!</summary>
         [HarmonyPatch(typeof(GameManager), nameof(GameManager.LoadCustomLevel))]
@@ -346,20 +352,30 @@ namespace Alexandria.DungeonAPI
                 if (CustomRegisteredDungeons.ContainsKey(name))
                 {
                     Debug.Log($"ALEXANDRIA - DungeonFactory: Dungeon '{name}' corresponds to a custom dungeon registered with Alexandria.");
-                    DungeonFactoryData dat = CustomRegisteredDungeons[name];
+                    DungeonFactoryData data = CustomRegisteredDungeons[name];
 
                     // fixes a bug where returning to the breach deletes the floor, thanks Bunny!
-                    if (dat.levelDefinition != null && !GameManager.Instance.customFloors.Contains(dat.levelDefinition))
-                    {
-                        GameManager.Instance.customFloors.Add(dat.levelDefinition);
-                    }
+                    if (data.levelDefinition != null && !GameManager.Instance.customFloors.Contains(data.levelDefinition))
+                        GameManager.Instance.customFloors.Add(data.levelDefinition);
 
                     Dungeon dungeon = null;
                     try
                     {
-                        dungeon = BuildLoadCustomDungeon(dat, GetOrLoadByName_Orig(dat.dungeonPrefabTemplate));
-                        if (dat.dungeonPostProcessor != null)
-                          dat.dungeonPostProcessor(dat, dungeon);
+                        dungeon = BuildLoadCustomDungeon(data, DungeonDatabase.GetOrLoadByName(PrefabNameForTileset(data.baseDungeon)));
+                        if (data.dungeonPostProcessor != null)
+                          data.dungeonPostProcessor(data, dungeon);
+                        if (data._cachedFloorPlan == null && data.floorPlanBuilder != null)
+                        {
+                          FloorPlanner fp = FloorPlanner.Create(dungeon, debugLevel: data.floorPlannerDebugLevel);
+                          data.floorPlanBuilder(fp);
+                          fp.Assemble();
+                          data._cachedFloorPlan = fp;
+                        }
+                        if (data._cachedFloorPlan != null)
+                        {
+                          dungeon.tileIndices = data._cachedFloorPlan._tileIndices;
+                          dungeon.roomMaterialDefinitions = data._cachedFloorPlan._allMaterials;
+                        }
                     }
                     catch (Exception e)
                     {
