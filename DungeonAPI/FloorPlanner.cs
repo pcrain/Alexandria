@@ -13,9 +13,6 @@ using static GlobalDungeonData; // ValidTilesets
 
 /* TODO:
     for 1.0:
-      - wire FloorPlanner into Alexandria as an optional floorPlanning callback to DungeonFactoryData
-        - floorPlanning an Action<FloorPlanner> that passes in a FloorPlanner created, processed, and assembled the first time a floor loads, and cached for later loads
-        - i.e., the function only runs the first time a floor loads. Create() is called before the function, and Assemble() is called after the function, so both can be internal
       - add MODDEDGEON custom tileset and appropriate handlers
       - add some kind of class and dictionary lookup for holding various extra bits of metadata for modded floors
 

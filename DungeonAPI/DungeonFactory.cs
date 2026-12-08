@@ -85,7 +85,7 @@ namespace Alexandria.DungeonAPI
             public string floorNameShort;
             /// <summary>The subtitle for the level. Shown in the level loaded pop-up when entering the level.</summary>
             public string levelSubtitle;
-
+            /// <summary>Whether the level counts as a character's past for level override type purposes.</summary>
             public bool isPast;
 
             //Audio
@@ -118,7 +118,7 @@ namespace Alexandria.DungeonAPI
             /// <summary>A custom function for setting up a custom tileset</summary>
             public Action<FloorPlanner> floorPlanBuilder;
 
-            /// <summary>The cached FloorPlanner for the Dungeon.</summary>
+            /// <summary>The cached FloorPlanner for the Dungeon. For internal use only, do NOT make public.</summary>
             internal FloorPlanner _cachedFloorPlan;
 
             /// <summary>
